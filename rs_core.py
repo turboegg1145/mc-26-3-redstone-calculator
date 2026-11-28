@@ -290,21 +290,40 @@ class Schematic:
                     if cx is not None:
                         run_s = prev = cx
 
-        # Master build function
+        # Staged /schedule build pipeline:
+        #   - Stage 0 (rscalc:build): force-loads chunks, raises gamerules, schedules build_stage_0 in 20t
+        #     (guarantees gamerules AND forceload chunks are 100% active BEFORE any setblock runs!).
+        #   - Each build_stage_k runs at most 4 sub-functions (<= 32,000 cmds, strictly under the default
+        #     65,536 limit!) and schedules the next stage 2t later with progress messages.
+        parts_per_stage = 4
+        stages = [sub_funcs[i:i + parts_per_stage] for i in range(0, len(sub_funcs), parts_per_stage)]
+        n_stages = len(stages)
+
+        for s_idx, stage_parts in enumerate(stages):
+            stage_lines = [f"function {sf}" for sf in stage_parts]
+            pct = int(round(100 * (s_idx + 1) / n_stages))
+            if s_idx + 1 < n_stages:
+                if s_idx == 0 or (s_idx + 1) % max(1, n_stages // 4) == 0:
+                    stage_lines.append(f'say [RS-CALC] Building... {pct}% ({s_idx + 1}/{n_stages})')
+                stage_lines.append(f"schedule function {namespace}:{func_name}_stage_{s_idx + 1} 2t")
+            else:
+                stage_lines.append("kill @e[type=item]")
+                if restore_block_drops:
+                    stage_lines.append("gamerule block_drops true")
+                if post_commands:
+                    stage_lines.extend(post_commands)
+                stage_lines.append(f'say [RS-CALC] Build COMPLETE! ({len(self.blocks):,} blocks placed)')
+            with open(os.path.join(func_dir, f"{func_name}_stage_{s_idx}.mcfunction"), "w", encoding="utf-8") as f:
+                f.write("\n".join(stage_lines) + "\n")
+
         master_lines = [
             *forceload_cmds,
             "gamerule max_command_sequence_length 2000000",
             "gamerule max_block_modifications 2000000",
             "gamerule block_drops false",
+            f'say [RS-CALC] Loading chunks & starting staged build ({len(self.blocks):,} blocks, {n_stages} stages)...',
+            f"schedule function {namespace}:{func_name}_stage_0 20t",
         ]
-        for sf in sub_funcs:
-            master_lines.append(f"function {sf}")
-        master_lines.append("kill @e[type=item]")
-        if restore_block_drops:
-            master_lines.append("gamerule block_drops true")
-        if post_commands:
-            master_lines.extend(post_commands)
-        master_lines.append(f'say [RS-CALC] Build complete! ({len(self.blocks)} blocks placed)')
         with open(os.path.join(func_dir, f"{func_name}.mcfunction"), "w", encoding="utf-8") as f:
             f.write("\n".join(master_lines) + "\n")
 
