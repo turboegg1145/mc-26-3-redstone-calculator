@@ -2,4 +2,5 @@ mc_server/
 __pycache__/
 *.pyc
 rscalc_26_3_datapack/
+rscalc_v2_26_3_datapack/
 debug/
