@@ -185,9 +185,13 @@ def place_giant_err_badge(sc: Schematic, x0: int, y0: int, z_face: int) -> dict:
 
 def place_giant_op_badges(sc: Schematic, x0: int, y0: int, z_face: int) -> dict:
     """
-    4 Giant Glowing Operator Indicator Badges side-by-side: [+], [-], [x], [/]!
+    4 Giant Glowing Operator Indicator Badges side-by-side with distinct pixel-art lamp shapes:
+      [+] (ADD): 3x3 glowing plus cross
+      [-] (SUB): 3x1 glowing horizontal minus bar
+      [x] (MUL): 3x3 glowing diagonal multiplication cross
+      [/] (DIV): 3x5 glowing division sign (top dot + horizontal bar + bottom dot)
     Total width = 20 blocks (x0 .. x0 + 19), height = 11 (y0 - 1 .. y0 + 9).
-    Each badge has a 5-lamp glowing center driven by 1 repeater at z_face - 1 + color-coded bezel + sign!
+    Input port `in_ops[key]` enters at (xb + 2, y0 + 4, z_face - 5) pointing +Z.
     """
     specs = [
         ("add", "minecraft:lime_concrete",   ["  +  ", " ADD "]),
@@ -195,18 +199,70 @@ def place_giant_op_badges(sc: Schematic, x0: int, y0: int, z_face: int) -> dict:
         ("mul", "minecraft:orange_concrete", ["  x  ", " MUL "]),
         ("div", "minecraft:red_concrete",    ["  /  ", " DIV "]),
     ]
+    shapes = {
+        "add": [(2, 4), (1, 4), (3, 4), (2, 5), (2, 3)],
+        "sub": [(1, 4), (2, 4), (3, 4)],
+        "mul": [(1, 5), (3, 5), (2, 4), (1, 3), (3, 3)],
+        "div": [(2, 6), (1, 4), (2, 4), (3, 4), (2, 2)],
+    }
     in_ops = {}
     lamp_probes = {}
     for idx, (key, cblk, lines) in enumerate(specs):
         xb = x0 + 5 * idx
         sc.fill(xb, y0 - 1, z_face, xb + 4, y0 + 9, z_face, cblk)
         sc.fill(xb + 1, y0 + 1, z_face, xb + 3, y0 + 7, z_face, "minecraft:black_concrete")
-        # 5-lamp glowing symbol cross in center
-        for dx, dy in [(2, 4), (1, 4), (3, 4), (2, 5), (2, 3)]:
+
+        for dx, dy in shapes[key]:
             sc.set(xb + dx, y0 + dy, z_face, "minecraft:redstone_lamp")
-        sc.rep(xb + 2, y0 + 4, z_face - 1, 0, 1, support=cblk)
+
+        if key in ("add", "sub"):
+            # Input repeater at z_face - 4 -> wire -> output repeater at z_face - 1 lights all lamps of '+' or '-'
+            sc.rep(xb + 2, y0 + 4, z_face - 4, 0, 1, support=cblk)
+            sc.wire_run(xb + 2, y0 + 4, z_face - 3, xb + 2, z_face - 2, support=cblk)
+            sc.rep(xb + 2, y0 + 4, z_face - 1, 0, 1, support=cblk)
+        elif key == "mul":
+            # Rear fanout for 3x3 'x' (all support blocks 100% disjoint!):
+            sc.rep(xb + 2, y0 + 4, z_face - 4, 0, 1, support=cblk)
+            sc.set(xb + 2, y0 + 4, z_face - 3, cblk)
+            # Center lamp (2, 4)
+            sc.rep(xb + 2, y0 + 4, z_face - 2, 0, 1, support=cblk)
+            sc.set(xb + 2, y0 + 4, z_face - 1, cblk)
+            # Upper corners (1, 5) & (3, 5)
+            for dx in (1, 2, 3):
+                sc.wire(xb + dx, y0 + 5, z_face - 3, support=cblk)
+            sc.wire(xb + 1, y0 + 5, z_face - 2, support=cblk)
+            sc.wire(xb + 3, y0 + 5, z_face - 2, support=cblk)
+            sc.rep(xb + 1, y0 + 5, z_face - 1, 0, 1, support=cblk)
+            sc.rep(xb + 3, y0 + 5, z_face - 1, 0, 1, support=cblk)
+            # Lower corners (1, 3) & (3, 3)
+            for dx in (1, 2, 3):
+                sc.wire(xb + dx, y0 + 3, z_face - 3, support=cblk)
+            sc.wire(xb + 1, y0 + 3, z_face - 2, support=cblk)
+            sc.wire(xb + 3, y0 + 3, z_face - 2, support=cblk)
+            sc.rep(xb + 1, y0 + 3, z_face - 1, 0, 1, support=cblk)
+            sc.rep(xb + 3, y0 + 3, z_face - 1, 0, 1, support=cblk)
+        elif key == "div":
+            # Rear fanout for 3x5 '÷' (top climbs via dx=1, bottom drops via dx=3 -> zero cut stairs!):
+            sc.rep(xb + 2, y0 + 4, z_face - 4, 0, 1, support=cblk)
+            sc.set(xb + 2, y0 + 4, z_face - 3, cblk)
+            # Center horizontal bar (1..3, 4): repeater directly into (2, 4, z_face) strongly powers all 3 lamps!
+            sc.wire(xb + 2, y0 + 4, z_face - 2, support=cblk)
+            sc.rep(xb + 2, y0 + 4, z_face - 1, 0, 1, support=cblk)
+            # Top dot (2, 6) via dx=1
+            sc.wire(xb + 2, y0 + 5, z_face - 3, support=cblk)
+            sc.wire(xb + 1, y0 + 5, z_face - 3, support=cblk)
+            sc.wire(xb + 1, y0 + 6, z_face - 2, support=cblk)
+            sc.wire(xb + 2, y0 + 6, z_face - 2, support=cblk)
+            sc.rep(xb + 2, y0 + 6, z_face - 1, 0, 1, support=cblk)
+            # Bottom dot (2, 2) via dx=3 (air at (3,3,z-2) keeps step-down wire unbroken!)
+            sc.wire(xb + 2, y0 + 3, z_face - 3, support=cblk)
+            sc.wire(xb + 3, y0 + 3, z_face - 3, support=cblk)
+            sc.wire(xb + 3, y0 + 2, z_face - 2, support=cblk)
+            sc.wire(xb + 2, y0 + 2, z_face - 2, support=cblk)
+            sc.rep(xb + 2, y0 + 2, z_face - 1, 0, 1, support=cblk)
+
         sc.sign(xb + 2, y0 + 8, z_face + 1, "south", lines)
-        in_ops[key] = (xb + 2, y0 + 4, z_face - 2)
+        in_ops[key] = (xb + 2, y0 + 4, z_face - 5)
         lamp_probes[key] = (xb + 2, y0 + 4, z_face)
     return {
         "in_ops": in_ops,
