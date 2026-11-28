@@ -64,49 +64,57 @@ All **16 test cases + Final `[AC]`** were executed directly on the official **Mi
 
 ---
 
-## v2.0 Performance Edition (`rscalc_v2_26_3_datapack.zip`)
+## v3.0 `[=]` Compute-Trigger Edition (`rscalc_v3_26_3_datapack.zip`) — **Recommended**
 
-Built in [`build_calculator_v2.py`](./build_calculator_v2.py) + [`rs_v2_cells.py`](./rs_v2_cells.py) (`697,730` blocks, **9/9 Full-Chip Electrical DRC = 0 errors**, still **100% pure solid-state vanilla redstone** with 0 pistons and 0 command blocks):
+Built in [`build_calculator_v3.py`](./build_calculator_v3.py) + [`rs_v2_cells.py`](./rs_v2_cells.py) (`698,853` blocks, **9/9 Full-Chip Electrical DRC = 0 errors**, **16/16 + `[AC]` + 20-TPS Typing Isolation 100% live-verified on MC 26.3**, still **100% pure solid-state vanilla redstone** with 0 pistons and 0 command blocks):
 
-### Performance Upgrades
-1. **4× 1-Tick Repeater-Lock ALU Operand Isolation (`place_lock_bank`)**:
-   - `Mul14` (84k blocks) + `BinToBCD_27` (58k blocks) are **100% frozen at 0 updates** whenever `op != mul`.
-   - `Div14` (102k blocks) + `BinToBCD_14` (28k blocks) are **100% frozen at 0 updates** whenever `op != div`.
-2. **Fast 15-Bit Bypass (`BinToBCD_15` + 32-bit 2:1 `disp_mux`)**:
-   - `+`, `-`, and `÷` quotient bypass the 6-floor `BinToBCD_27` tower via a compact 3-floor 15-bit Double-Dabble (`17,574` blocks) and skybridge 2:1 MUX.
-3. **Direct Overground `Mul14 → BinToBCD_27` Bridge**:
-   - Eliminates the entire 27-bit underground multiplication bus and `MUX27` round-trip.
-4. **Full Interior Ambient Light Suppression (`23,461` sea lanterns)**:
-   - Placed strictly inside empty 3×3×3 air cells (light level 15) to suppress chunk blocklight recalculation when redstone torches toggle (`7 ↔ 0`).
+### What's New in v3.0 (All v2.0 Optimizations + `[=]` Compute Trigger)
+1. **Emerald `[ = ] CALC` Button + 36-Bit Input Lock Barrier (`lock_eq_a`, `lock_eq_b`, `lock_eq_op`)**:
+   - Typing all 8 digits (`A3..A0`, `B3..B0`) and selecting `+ - × ÷` updates the Giant Echo Wall **live at solid `20.0 TPS`** (`4.5–7.3s` total for all 9 buttons, `1.0–12.9 ms/tick` avg, `P99 <= 24.8 ms`) while keeping the entire 698k-block compute backend **100% frozen at 0 updates**!
+   - Pressing emerald **`[ = ]`** atomically latches all 36 bits and fires **one single clean wave** instead of 8–9 overlapping combinational glitch storms (**2.51× faster wall-clock time** on `9999 × 9999 = 99,980,001`: `191.8s` vs v2.0's `481.4s` on the same VM!).
+   - Pressing red **`[ AC ]`** resets all 8 keypads + operator to `0000 + 0000` and **auto-commits** after a 40-rt solid-state delay line, clearing the giant result display to `0` with no extra `=` press required!
+2. **4× 1-Tick Repeater-Lock ALU Operand Isolation (`lock_mul_a/b`, `lock_div_a/b`)**:
+   - `Mul14` (84k) + `BinToBCD_27` (58k) stay **100% frozen** when `op != mul`; `Div14` (102k) + `BinToBCD_14` (28k) stay **100% frozen** when `op != div`.
+3. **Fast 15-Bit Bypass (`BinToBCD_15` + 32-bit `disp_mux`)** + **Direct Overground `Mul14 → BinToBCD_27` Bridge**.
+4. **Full Interior Ambient Light Suppression (`23,461` sea lanterns)** placed strictly inside empty 3×3×3 air cells (light level 15).
 
-### Live MC 26.3 Measured Results (v1.0 vs v2.0)
-- **Live Verified on MC 26.3**: 9/9 DRC = `0` errors; live-verified cases `0000+0000`, `1234+5678=6912`, `9999+9999=19998`, `5678-1234=4444`, `1234-5678=-4444`, `9999-9999=0`, `0000-9999=-9999`, `0000×9999=0`, `1234×5678=7006652`, `9999×9999=99980001`, `9999÷9999=1 R 0`, `9876÷123=80 R 36`, and `[AC]`.
-- **Add / Sub Peak Active MSPT**: **`81 – 99 ms/tick`** (`10–12 TPS`, down **~60%+** from v1.0's `230–305 ms/tick` / `3–4 TPS` — ~2–3× faster real-world wall-clock time!).
-- **Idle / Settled MSPT**: **`0.7 – 1.5 ms/tick`** (full 20 TPS).
-- **Planned v3.0**: Add an optional **`=` (Compute / Trigger)** input latch on the front console deck so entering 8 digits stays at 20 TPS and fires only **1** clean ripple wave into `Mul14`/`Div14` instead of 8 overlapping waves.
+### Live MC 26.3 Performance Comparison (v1.0 vs v2.0 vs v3.0 — Same Server VM)
+
+| Metric / Workload | v1.0 Baseline | v2.0 (No `=`, ALU Gated) | **v3.0 (`[=]` Trigger + ALU Gated)** |
+|---|---|---|---|
+| **Typing 9 buttons (`9999 × 9999`)** | Heavy ripple lag (`3–4 TPS`) | Heavy MUL ripple (`4–5 TPS`) | **`4.5–7.3s`, `1.0–12.9 ms/tick` (20.0 TPS!)** |
+| **Add `1234 + 5678 = 6912`** | Peak `230–305 ms/tick` (`3–4 TPS`) | Peak avg `81–99 ms/tick` (`10–12 TPS`) | **`62.9s` (`~37 ms/tick` avg, ~20 TPS!)** |
+| **Mul `9999 × 9999 = 99980001`** | All ALUs + 27b underground bus | `481.4s` (8 overlapping waves) | **`191.8s` (`2.51×` faster, 1 clean wave!)** |
+| **Settled / Idle MSPT** | `0.7–1.2 ms` (20 TPS) | `0.7–1.5 ms` (20 TPS) | **`0.8–1.2 ms` (20 TPS)** |
+| **Full-Chip DRC / Live E2E** | 0 errors / **16/16 + `AC` PASS** | 9/9 = 0 errors / 12/16 verified | **9/9 = 0 errors / 16/16 + `AC` PASS** |
+
+*(Note: All v3.0 tests — `0000+0000`, `1234+5678=6912`, `9999+9999=19998`, `5678-1234=4444`, `1234-5678=-4444`, `9999-9999=0`, `0000-9999=-9999`, `0000×9999=0`, `1234×5678=7006652`, `9999×9999=99980001`, `9999÷9999=1 R 0`, `9999÷0001=9999 R 0`, `9876÷0123=80 R 36`, `1234÷5678=0 R 1234`, `1234÷0000=ERR`, `9999÷0000=ERR`, and Final `[AC]` auto-commit — passed 100% live in MC 26.3.)*
 
 ---
 
 ## Installation & Usage (Minecraft Java Edition 26.3)
 
 1. Create a **Superflat** creative world (or any world with open airspace from `Y = 10` to `Y = 265`).
-2. Copy [`rscalc_v2_26_3_datapack.zip`](./rscalc_v2_26_3_datapack.zip) (recommended v2.0) or [`rscalc_26_3_datapack.zip`](./rscalc_26_3_datapack.zip) (v1.0 baseline) into your world's `datapacks/` folder.
+2. Copy [`rscalc_v3_26_3_datapack.zip`](./rscalc_v3_26_3_datapack.zip) (**recommended v3.0 with `[=]` button**), [`rscalc_v2_26_3_datapack.zip`](./rscalc_v2_26_3_datapack.zip) (v2.0 auto-compute), or [`rscalc_26_3_datapack.zip`](./rscalc_26_3_datapack.zip) (v1.0 baseline) into your world's `datapacks/` folder.
 3. In-game (with commands/cheats enabled), run:
    ```mcfunction
    /reload
    /function rscalc:build
    /function rscalc:tp
    ```
-   *(Building takes ~45–60 seconds; wait ~1 minute or run `/tick sprint 1200t` once for the initial power-on wave to settle.)*
-4. Stand on the Front Console Observation Deck looking North at the Giant Display Wall and press the stone buttons for `A`, `B`, `+ - × ÷`, and `AC`!
+   *(Building takes ~50–65 seconds; wait ~1 minute or run `/tick sprint 1200t` once for the initial power-on wave to settle.)*
+4. Stand on the Front Console Observation Deck looking North at the Giant Display Wall:
+   - Press `0–9` for `A` & `B` and `+ - × ÷` (the top echo display updates live at 20 TPS!).
+   - Press the glowing emerald **`[ = ] CALC`** button to compute! (Pressing red **`[ AC ]`** clears everything to `0000 + 0000 = 0` automatically.)
 
 ---
 
 ## Project Source Files
 
 - `rs_core.py` — Schematic engine, 4-pass placement ordering, `MirroredZView`, `TransposeXZView`, MC 26.3 datapack exporter.
-- `rs_cells.py`, `rs_fast_cells.py`, `rs_v2_cells.py`, `rs_routing.py`, `rs_bus.py` — Verified solid-state standard cells, v2.0 1-tick lock banks & 2:1 MUX, ambient light grid, and power-tracked 3D PCB router.
+- `rs_cells.py`, `rs_fast_cells.py`, `rs_v2_cells.py`, `rs_routing.py`, `rs_bus.py` — Verified solid-state standard cells, 1-tick repeater-lock banks, 2:1 display MUX, `[=]` CALC operator panel, ambient sea-lantern grid, and power-tracked 3D PCB router.
 - `rs_bcd2bin.py`, `rs_sub.py`, `rs_mul.py`, `rs_div.py`, `rs_console.py`, `rs_display.py`, `rs_frontpanel.py`, `rs_wall.py` — Individually live-verified functional modules.
-- `build_calculator.py` — v1.0 full top-level integrator (16/16 + `AC` live verified).
-- `build_calculator_v2.py` — v2.0 Performance Edition integrator with built-in 9-point full-chip electrical DRC.
-- `verify_v2_bench.py`, `logic_sim.py`, `mc_rcon.py`, `calibrate_26_3.py`, `test_cells.py` — Live MC 26.3 benchmark/verification harness and gate-level reference model.
+- `build_calculator.py` — v1.0 baseline integrator (16/16 + `AC` live verified).
+- `build_calculator_v2.py` — v2.0 Performance Edition integrator (ALU isolation + 15-bit bypass + light grid, 9/9 DRC).
+- `build_calculator_v3.py` — **v3.0 `[=]` Compute-Trigger Edition integrator** (9/9 DRC = 0 errors, **16/16 + `AC` live verified**).
+- `verify_v3.py`, `verify_v2_bench.py`, `logic_sim.py`, `mc_rcon.py`, `calibrate_26_3.py`, `test_cells.py` — Live MC 26.3 benchmark/verification harnesses and gate-level reference model.

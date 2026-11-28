@@ -302,13 +302,13 @@ def place_op_panel_v2(
         sc.sign(xc, y0 + 2, z0, "north", ["[ = ]", "CALC"])
 
     # Route [=] button straight +Z at y0 + 1 -> drop cleanly to y0 - 6 along x0 + 11 (empty east lane!)
-    sc.rep(xc, y0 + 1, z0 + 2, 0, 1, support="minecraft:emerald_block")
+    sc.rep(xc, y0 + 1, z0 + 2, 0, 1, delay=4, support="minecraft:emerald_block")
     sc.wire_run(xc, y0 + 1, z0 + 3, xc, z0 + 6, support="minecraft:emerald_block")
     sc.stair_y(xc, y0 + 1, z0 + 6, y0 - 6, 0, 1, support="minecraft:emerald_block")  # ends at (xc, y0-6, z0+13)
-    sc.rep(xc, y0 - 6, z0 + 14, 0, 1, support="minecraft:emerald_block")
+    sc.rep(xc, y0 - 6, z0 + 14, 0, 1, delay=4, support="minecraft:emerald_block")
     sc.wire_run(xc, y0 - 6, z0 + 15, xc, z0 + 24, support="minecraft:emerald_block")
 
-    # Tap AC pulse from base['out_ac'] = (x0 + 6, y0 - 6, z0 + 12) -> 8x 4-tick repeaters (= 32 ticks delay) -> OR into out_calc!
+    # Tap AC pulse from base['out_ac'] = (x0 + 6, y0 - 6, z0 + 12) -> 10x 4-tick repeaters (= 40 rt delay) -> OR into out_calc!
     ax, ay, az = base["out_ac"]  # (x0 + 6, y0 - 6, z0 + 12)
     # Run AC delay loop on x0 + 8 (between x0+6 and x0+11) from z0+12 to z0+23!
     sc.wire(x0 + 7, ay, az, support="minecraft:red_concrete")
@@ -318,7 +318,7 @@ def place_op_panel_v2(
     sc.wire(x0 + 8, ay, az + 11, support="minecraft:red_concrete")
     sc.wire(x0 + 9, ay, az + 11, support="minecraft:red_concrete")
     sc.rep(x0 + 10, ay, az + 11, 1, 0, support="minecraft:red_concrete")   # diode into (xc, ay, z0 + 23)!
-    sc.rep(xc, ay, z0 + 25, 0, 1, support="minecraft:emerald_block")
+    sc.rep(xc, ay, z0 + 25, 0, 1, delay=2, support="minecraft:emerald_block")
     sc.wire(xc, ay, z0 + 26, support="minecraft:emerald_block")
 
     base["btn_triggers"]["calc"] = (xc, y0 + 1, z0 + 1)
